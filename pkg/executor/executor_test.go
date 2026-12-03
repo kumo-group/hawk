@@ -1,0 +1,95 @@
+package executor
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/kumo-group/hawk/internal/fsmap"
+	"github.com/kumo-group/hawk/pkg/core"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+)
+
+// MockExecutorAdapter implements IExecutorAdapter
+type MockExecutorAdapter struct {
+	mock.Mock
+}
+
+func (m *MockExecutorAdapter) Do(res core.IResponseWriter, req *http.Request) error {
+	args := m.Called(res, req)
+	return args.Error(0)
+}
+
+func (m *MockExecutorAdapter) WithClient(client *http.Client) {
+	m.Called(client)
+}
+
+func (m *MockExecutorAdapter) WithLogger(l core.ILogger) IExecutorAdapter {
+	args := m.Called(l)
+	return args.Get(0).(IExecutorAdapter)
+}
+
+// MockResponseWriter implements IResponseWriter
+type MockResponseWriter struct {
+	mock.Mock
+}
+
+func (m *MockResponseWriter) WriteHeader(h http.Header) {
+	m.Called(h)
+}
+
+func (m *MockResponseWriter) WriteBody(r io.ReadCloser) {
+	m.Called(r)
+}
+
+func (m *MockResponseWriter) WriteStatusCode(code int) {
+	m.Called(code)
+}
+
+func (m *MockResponseWriter) WriteCookies(cookies []*http.Cookie) {
+	m.Called(cookies)
+}
+
+func (m *MockResponseWriter) WriteRequest(req *http.Request) {
+	m.Called(req)
+}
+
+func (m *MockResponseWriter) WriteMeta(meta *fsmap.FixedSizeMap[string, any]) {
+	m.Called(meta)
+}
+
+func TestExecutor_Execute(t *testing.T) {
+	mockAdapter := new(MockExecutorAdapter)
+	exec, err := New(&Config{Adapter: mockAdapter})
+	require.NoError(t, err)
+
+	u, _ := url.Parse("http://localhost")
+	ctx := context.Background()
+	header := http.Header{"User-Agent": []string{"test"}}
+
+	req := &core.Request{
+		Ctx:          ctx,
+		URL:          u,
+		Method_:      "POST",
+		Header_:      header,
+		CookieJarKey: "session1",
+	}
+
+	mockRes := new(MockResponseWriter)
+
+	mockAdapter.On("Do", mockRes, mock.MatchedBy(func(req *http.Request) bool {
+		return req.Method == "POST" &&
+			req.URL.String() == "http://localhost" &&
+			req.Header.Get("User-Agent") == "test" &&
+			core.ExtractCtxValue(req.Context(), "GOSCookieJarKey") == "session1"
+	})).Return(nil)
+
+	err = exec.Execute(req, mockRes)
+	assert.NoError(t, err)
+
+	mockAdapter.AssertExpectations(t)
+}

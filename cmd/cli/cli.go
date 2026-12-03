@@ -1,0 +1,43 @@
+/*
+Copyright © 2023 Tech Engine
+*/
+package cli
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+)
+
+const VERSION = "0.15.4"
+
+const BANNER_MSG = `
+_________       ________                                         
+__  ____/______ __  ___/_____________________ _________ _____  __
+_  / __  _  __ \_____ \ _  ___/__  ___/_  __ '/___  __ \__  / / /
+/ /_/ /  / /_/ /____/ / / /__  _  /    / /_/ / __  /_/ /_  /_/ / 
+\____/   \____/ /____/  \___/  /_/     \__,_/  _  .___/ _\__, /  
+                                               /_/      /____/   
+
+Hawk: Harnessing Go's power for efficient web scraping, inspired by Python's Scrapy framework.`
+
+// rootCmd represents the base command when called without any subcommands
+var rootCmd = &cobra.Command{
+	Use:     "hawk [command]",
+	Short:   "A cli utility for everything hawk.",
+	Long:    BANNER_MSG,
+	Version: VERSION,
+}
+
+// Execute adds all child commands to the root command and sets flags appropriately.
+// This is called by main.main(). It only needs to happen once to the rootCmd.
+func Execute() {
+	if err := rootCmd.Execute(); err != nil {
+		fmt.Printf("Whoops :( !!! There was an error '%s'", err.Error())
+		os.Exit(1)
+	}
+}
+
+func init() {
+}
