@@ -1,2 +1,3 @@
-# hawk
-hawk spider.
+hawk: Web Scraping Framework in Go
+======================================
+
